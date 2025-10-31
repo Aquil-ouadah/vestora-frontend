@@ -1,12 +1,12 @@
 // Importe React et le hook "useState" pour gérer l'état du formulaire
 import React, { useState } from 'react';
 // Importe la fonction d'API que nous avons créée à l'étape 3
-// --- CORRECTION --- Ajout de l'extension .js au chemin d'importation
+// --- CORRECTION --- Rétablissement du bon chemin d'importation
 import { loginUser } from '../services/api.js';
 
 // On définit le composant LoginPage.
-// On récupère les fonctions passées par App.jsx en tant que "props".
-function LoginPage({ onLoginSuccess, onRequires2FA, navigateToRegister }) {
+// On ajoute la nouvelle prop "navigateToForgotPassword"
+function LoginPage({ onLoginSuccess, onRequires2FA, navigateToRegister, navigateToForgotPassword }) {
   
   // --- ÉTAT (Mémoire locale du composant) ---
   
@@ -57,6 +57,17 @@ function LoginPage({ onLoginSuccess, onRequires2FA, navigateToRegister }) {
     }
   };
 
+  // --- NOUVELLE FONCTION ---
+  // Gère le clic sur "Mot de passe oublié"
+  const handleForgotPasswordClick = (event) => {
+    event.preventDefault(); // Empêche le lien de recharger la page
+    if (navigateToForgotPassword) {
+      navigateToForgotPassword(); // Appelle la fonction passée par App.jsx
+    } else {
+      console.warn("La prop 'navigateToForgotPassword' n'a pas été fournie à LoginPage.");
+    }
+  };
+
   // --- AFFICHAGE (JSX) ---
 
   return (
@@ -96,8 +107,17 @@ function LoginPage({ onLoginSuccess, onRequires2FA, navigateToRegister }) {
         </button>
       </form>
       
+      {/* --- AJOUT DU LIEN "MOT DE PASSE OUBLIÉ" --- */}
+      <a 
+        href="#" 
+        onClick={handleForgotPasswordClick} 
+        style={{ display: 'inline-block', marginTop: '10px', color: 'blue', cursor: 'pointer' }}
+      >
+        Mot de passe oublié ?
+      </a>
+      
       {/* Bouton pour naviguer vers la page d'inscription */}
-      <p>Pas encore de compte ?</p>
+      <p style={{ marginTop: '20px' }}>Pas encore de compte ?</p>
       <button type="button" onClick={navigateToRegister}>
         Aller à l'inscription
       </button>

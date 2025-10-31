@@ -8,6 +8,8 @@ import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import Verify2FAPage from './pages/Verify2FAPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 
 // On importe la fonction de déconnexion de notre service API
 // (Nous en aurons besoin pour le bouton de déconnexion)
@@ -26,19 +28,34 @@ function App() {
   
   // État pour stocker le token JWT temporaire (pour le flux 2FA)
   const [tempToken, setTempToken] = useState(null);
+  const [resetToken, setResetToken] = useState(null);
 
   // --- EFFET DE BORD (Action au démarrage) ---
 
   // Ce hook "useEffect" s'exécute une seule fois au chargement de l'application.
   // Il sert à vérifier si l'utilisateur est déjà connecté.
   useEffect(() => {
-    // On vérifie si on a trouvé un token final dans le localStorage
-    if (authToken) {
-      // Si oui, on considère l'utilisateur comme connecté
+    // On vérifie l'URL actuelle pour voir si c'est une demande de réinitialisation
+    const path = window.location.pathname; // ex: /reset-password/TOKEN...
+    const parts = path.split('/');
+
+    if (parts[1] === 'reset-password' && parts[2]) {
+      // CAS 1: On est sur une URL de réinitialisation de mot de passe
+      const tokenFromUrl = parts[2];
+      setResetToken(tokenFromUrl);       // On stocke le token
+      setCurrentPage('resetPassword'); // On affiche la page de réinitialisation
+    
+    } else if (authToken) {
+      // CAS 2: L'utilisateur est déjà connecté (comportement normal)
       setCurrentPage('dashboard');
+    
     } else {
-      // Si non, on s'assure qu'il est sur la page de connexion
+      // CAS 3: L'utilisateur n'est ni en réinitialisation, ni connecté
       setCurrentPage('login');
+      // (Optionnel) Si on arrive ici, on nettoie l'URL pour la remettre à "/"
+      if (path !== '/') {
+        window.history.replaceState({}, '', '/');
+      }
     }
   }, [authToken]); // Cet effet se redéclenchera si 'authToken' change.
 
@@ -92,7 +109,20 @@ function App() {
                  authToken={authToken} 
                  onLogout={handleLogout} 
                />;
-      
+      case 'resetPassword':
+      return <ResetPasswordPage 
+                token={resetToken} // On lui passe le token de l'URL
+                onResetSuccess={() => {
+                  // Après succès, on nettoie tout et on va au login
+                  setResetToken(null);
+                  setCurrentPage('login');
+                  window.history.replaceState({}, '', '/'); // Nettoie l'URL
+                }}
+              />;
+      case 'forgotPassword':
+            return <ForgotPasswordPage 
+                        onNavigateToLogin={() => setCurrentPage('login')} 
+                    />;
       case 'login':
       default:
         // On passe les fonctions de succès (normal et 2FA) et de navigation
@@ -101,6 +131,7 @@ function App() {
                  onLoginSuccess={handleLoginSuccess} 
                  onRequires2FA={handleRequires2FA} 
                  navigateToRegister={() => setCurrentPage('register')} 
+                 navigateToForgotPassword={() => setCurrentPage('forgotPassword')}
                />;
     }
   };

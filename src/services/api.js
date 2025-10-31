@@ -75,6 +75,31 @@ export async function logoutUser(finalToken) {
   });
 }
 
+// Fonction pour la demande de réinitialisation de mot de passe
+export const forgotPassword = async (email) => {
+  // On appelle le backend sur la nouvelle route (par exemple /auth/forgot-password)
+  const response = await apiFetch('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }), // On envoie juste l'email
+  });
+
+  // On renvoie la réponse (qui devrait contenir un message, ex: "Email envoyé")
+  return response;
+};
+
+// Fonction pour finaliser la réinitialisation du mot de passe
+export const resetPassword = async (token, newPassword) => {
+  // On appelle le backend sur la route POST /auth/reset-password/:token
+  // Le token est dans l'URL, le mot de passe est dans le corps
+  const response = await apiFetch(`/auth/reset-password/${token}`, {
+    method: 'POST',
+    body: JSON.stringify({ newPassword }), // Votre backend s'attend à 'newPassword'
+  });
+
+  // On renvoie la réponse (ex: "Mot de passe réinitialisé avec succès")
+  return response;
+};
+
 
 // --- Fonction Générique d'Appel API ---
 

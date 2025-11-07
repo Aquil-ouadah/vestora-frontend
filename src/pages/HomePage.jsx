@@ -1,17 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { getDeals } from '../services/api.js'; // Importe la nouvelle fonction
-import DealCard from '../components/DealCard.jsx'; // Le composant que nous allons créer
+import { getDeals } from '../services/api.js';
+import DealCard from '../components/DealCard.jsx';
 
 /**
  * Page d'accueil (le nouveau "Dashboard")
- * Affiche la liste de tous les deals.
+ * (Mis à jour pour gérer les votes en temps réel)
  */
-function HomePage({ onLogout, onPublishClick, onDealClick }) {
+// on récupère le nouveau authToken
+function HomePage({ authToken, onLogout, onPublishClick, onDealClick }) {
   const [deals, setDeals] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Au chargement de la page, récupérer les deals
+  // Au chargement de la page, récupérer les deals (inchangé)
   useEffect(() => {
     const fetchDeals = async () => {
       try {
@@ -29,6 +30,27 @@ function HomePage({ onLogout, onPublishClick, onDealClick }) {
 
     fetchDeals();
   }, []); // [] = s'exécute une seule fois
+
+  // --- NOUVEAU : Fonction de mise à jour des votes ---
+  /**
+   * Appelée par DealCard après un vote réussi pour mettre à jour l'état local
+   */
+  const handleVoteSuccess = (dealId, newLikeCount, newDislikeCount) => {
+    setDeals(currentDeals => 
+      currentDeals.map(deal => {
+        if (deal.id === dealId) {
+          // Met à jour l'objet deal avec les nouveaux compteurs
+          return { 
+            ...deal, 
+            like_count: newLikeCount, 
+            dislike_count: newDislikeCount 
+          };
+        }
+        return deal;
+      })
+    );
+  };
+  // --- FIN NOUVEAUTÉ ---
 
   return (
     <div>
@@ -53,13 +75,13 @@ function HomePage({ onLogout, onPublishClick, onDealClick }) {
             {deals.length === 0 ? (
               <p>Aucun deal n'a été publié pour le moment.</p>
             ) : (
-              // Grille basique pour les cartes
               <div className="deal-list" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
                 {deals.map(deal => (
                   <DealCard 
                     key={deal.id} 
                     deal={deal} 
-                    // Passe la fonction de App.jsx au composant enfant
+                    authToken={authToken} // <-- On passe le token
+                    onVoteSuccess={handleVoteSuccess} // <-- On passe la fonction de màj
                     onClick={() => onDealClick(deal.id)} 
                   />
                 ))}

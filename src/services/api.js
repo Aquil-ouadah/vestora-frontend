@@ -65,6 +65,20 @@ export const getDealById = async (dealId) => {
   });
 };
 
+/**
+ * Envoie un vote (like/dislike) pour un deal.
+ * @param {string} dealId - L'ID du deal.
+ * @param {number} voteType - 1 pour "like", -1 pour "dislike".
+ * @param {string} token - Le token JWT de l'utilisateur.
+ */
+export const voteOnDeal = async (dealId, voteType, token) => {
+  // Le backend attend du JSON pour cette route (on l'a précisé dans routes/deals.js)
+  return await apiFetch(`/api/deals/${dealId}/vote`, {
+    method: 'POST',
+    token: token,
+    body: JSON.stringify({ vote_type: voteType }),
+  });
+};
 
 // --- Fonction Générique d'Appel API (CORRIGÉE) ---
 async function apiFetch(endpoint, { method = 'GET', body = null, token = null }) {

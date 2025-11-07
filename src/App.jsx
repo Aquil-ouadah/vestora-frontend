@@ -8,55 +8,43 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 
 // --- AJOUT (SPRINT 2) ---
-// On remplace l'ancien DashboardPage par les nouvelles pages
 import HomePage from './pages/HomePage.jsx';
 import PublishDealPage from './pages/PublishDealPage.jsx';
 import DealDetailPage from './pages/DealDetailPage.jsx';
 // --- FIN AJOUT ---
 
-// On importe logoutUser (on garde celui du Sprint 1)
 import { logoutUser } from './services/api.js';
 
 function App() {
-  // --- ÉTATS (Mis à jour) ---
-  // On garde les états du Sprint 1
+  // --- ÉTATS ---
   const [currentPage, setCurrentPage] = useState('login');
   const [authToken, setAuthToken] = useState(localStorage.getItem('authToken'));
   const [tempToken, setTempToken] = useState(null);
   const [resetToken, setResetToken] = useState(null);
-  
-  // --- AJOUT (SPRINT 2) ---
-  // Nouvel état pour savoir quel deal afficher en détail
   const [selectedDealId, setSelectedDealId] = useState(null);
-  // --- FIN AJOUT ---
 
-  // --- EFFET DE BORD (Mis à jour) ---
-  // Gère la page à afficher au chargement (gestion du token, URL de reset)
+  // --- EFFET DE BORD ---
   useEffect(() => {
     const path = window.location.pathname;
     const parts = path.split('/');
 
     if (parts[1] === 'reset-password' && parts[2]) {
-      // Cas 1: L'URL est pour réinitialiser le mot de passe
       setResetToken(parts[2]);
       setCurrentPage('resetPassword');
     } else if (authToken) {
-      // Cas 2: L'utilisateur est connecté
-      // MODIFIÉ : Le "dashboard" est maintenant la "home" (fil d'actualité)
       setCurrentPage('home'); 
       if (path !== '/') {
          window.history.replaceState({}, '', '/');
       }
     } else {
-      // Cas 3: L'utilisateur n'est pas connecté
       setCurrentPage('login');
       if (path !== '/') {
          window.history.replaceState({}, '', '/');
       }
     }
-  }, [authToken]); // Se redéclenche si l'utilisateur se connecte/déconnecte
+  }, [authToken]);
 
-  // --- GESTIONNAIRES (Callbacks Sprint 1) ---
+  // --- GESTIONNAIRES (Callbacks) ---
 
   const handleLoginSuccess = (finalToken) => {
     localStorage.setItem('authToken', finalToken);
@@ -69,14 +57,15 @@ function App() {
     setCurrentPage('verify2fa');
   };
 
-  const handleLogout = () => {
+  // C'est la VRAIE fonction
+  const handleLogout = () => { 
     if (authToken) {
       logoutUser(authToken).catch(console.error);
     }
     localStorage.removeItem('authToken');
     setAuthToken(null);
-    setSelectedDealId(null); // Nettoie l'ID du deal en cours
-    setCurrentPage('login'); // Force le retour au login
+    setSelectedDealId(null);
+    setCurrentPage('login'); 
   };
 
   // --- NOUVEAUX GESTIONNAIRES (SPRINT 2) ---
@@ -85,20 +74,19 @@ function App() {
   };
 
   const navigateToHome = () => {
-    setSelectedDealId(null); // Nettoie l'ID
+    setSelectedDealId(null);
     setCurrentPage('home');
   };
 
   const navigateToDetail = (dealId) => {
-    setSelectedDealId(dealId); // Stocke l'ID du deal à voir
-    setCurrentPage('dealDetail'); // Change de page
+    setSelectedDealId(dealId);
+    setCurrentPage('dealDetail');
   };
-  // --- FIN AJOUTS ---
 
-  // --- RENDU (Mis à jour) ---
+  // --- RENDU ---
   const renderPage = () => {
     switch (currentPage) {
-      // --- PAGES SPRINT 1 (Inchangées) ---
+      // --- PAGES SPRINT 1 ---
       case 'register':
         return <RegisterPage 
                   onRegisterSuccess={() => setCurrentPage('login')} 
@@ -123,28 +111,28 @@ function App() {
                   onNavigateToLogin={() => setCurrentPage('login')} 
                />;
       
-      // --- PAGES SPRINT 2 (Nouvelles) ---
+      // --- PAGES SPRINT 2 ---
       case 'home':
-        // C'est la nouvelle page principale
         return <HomePage
-                  onLogout={handleLogout}
+                  authToken={authToken} 
+                  // --- LA CORRECTION EST ICI ---
+                  onLogout={handleLogout} // On utilise le bon nom : "handleLogout"
+                  // --- FIN CORRECTION ---
                   onPublishClick={navigateToPublish}
-                  onDealClick={navigateToDetail} // Pour aller au détail
+                  onDealClick={navigateToDetail}
                />;
       
       case 'publishDeal':
-        // La page de formulaire
         return <PublishDealPage
                   authToken={authToken}
-                  onBack={navigateToHome} // Pour retourner à l'accueil
-                  onPublishSuccess={navigateToHome} // Retour à l'accueil après succès
+                  onBack={navigateToHome} 
+                  onPublishSuccess={navigateToHome}
                />;
                
       case 'dealDetail':
-        // La page de détail
         return <DealDetailPage
                   dealId={selectedDealId}
-                  onBack={navigateToHome} // Pour retourner à l'accueil
+                  onBack={navigateToHome}
                />;
 
       // --- Page de Login (default) ---
@@ -161,7 +149,6 @@ function App() {
 
   return (
     <div className="App">
-      {/* On n'affiche que la page active */}
       {renderPage()}
     </div>
   );

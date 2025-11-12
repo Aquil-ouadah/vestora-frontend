@@ -1,56 +1,98 @@
 import React, { useState } from 'react';
 import { publishDeal } from '../services/api.js';
+import { fetchStockPriceFromGemini } from '../services/api.js';
 
 /**
  * Page contenant le formulaire pour publier un nouveau deal.
+ * (Modifiée pour ajouter la date d'objectif)
  */
 function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
-  // États pour chaque champ du formulaire
+  // --- États ---
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [valeurInitiale, setValeurInitiale] = useState('');
-  const [valeurActuelle, setValeurActuelle] = useState('');
+  const [ticker, setTicker] = useState('');
   const [valeurFinale, setValeurFinale] = useState('');
-  const [files, setFiles] = useState(null); // Pour stocker les fichiers
+  const [targetDate, setTargetDate] = useState(''); // <-- AJOUT de l'état pour la date
+  const [files, setFiles] = useState(null); 
   
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [fetchedPrice, setFetchedPrice] = useState(null); 
+  const [isFetchingPrice, setIsFetchingPrice] = useState(false);
+  const [priceError, setPriceError] = useState(null);
+  
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
+  // --- Fin États ---
 
+  /**
+   * Appelé quand l'utilisateur clique sur "Rechercher le prix".
+   */
+  const handleFetchPrice = async () => {
+    if (!ticker) {
+      setPriceError("Veuillez entrer un symbole d'action (ex: AAPL).");
+      return;
+    }
+    setIsFetchingPrice(true);
+    setPriceError(null);
+    setFetchedPrice(null);
+
+    try {
+      const response = await fetchStockPriceFromGemini(ticker.toUpperCase());
+      if (response.price) {
+        setFetchedPrice(parseFloat(response.price));
+      } else {
+        setPriceError(response.error || "Action non trouvée.");
+      }
+    } catch (err) {
+      setPriceError(err.message);
+    } finally {
+      setIsFetchingPrice(false);
+    }
+  };
+
+  /**
+   * Appelé quand l'utilisateur soumet le formulaire final.
+   */
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setIsLoading(true);
-    setError(null);
+    
+    if (!fetchedPrice || fetchedPrice <= 0) {
+      setSubmitError("Veuillez d'abord rechercher et obtenir un prix valide pour l'action.");
+      return;
+    }
+    
+    // --- AJOUT : Vérification de la date ---
+    if (!targetDate) {
+      setSubmitError("Veuillez sélectionner une date d'objectif.");
+      return;
+    }
+    // --- FIN AJOUT ---
 
-    // 1. Créer un objet FormData
-    // C'est obligatoire pour envoyer des fichiers
+    setIsSubmitting(true);
+    setSubmitError(null);
+
     const formData = new FormData();
-
-    // 2. Ajouter les champs texte au FormData
     formData.append('title', title);
     formData.append('description', description);
-    formData.append('valeur_initiale', valeurInitiale);
-    formData.append('valeur_actuelle', valeurActuelle);
+    formData.append('ticker', ticker.toUpperCase());
     formData.append('valeur_finale_prevue', valeurFinale);
+    formData.append('valeur_initiale', fetchedPrice);
+    formData.append('valeur_actuelle', fetchedPrice);
+    formData.append('target_date', targetDate); // <-- AJOUT de la date au formulaire
 
-    // 3. Ajouter les fichiers (s'il y en a)
     if (files && files.length > 0) {
       for (let i = 0; i < files.length; i++) {
-        // 'documents' DOIT correspondre au nom attendu par multer dans le backend
         formData.append('documents', files[i]);
       }
     }
 
     try {
-      // 4. Envoyer le FormData à l'API
       await publishDeal(authToken, formData);
-      
-      // Si succès, naviguer vers l'accueil
-      onPublishSuccess();
+      onPublishSuccess(); 
 
     } catch (err) {
-      setError("Échec de la publication : " + err.message);
+      setSubmitError("Échec de la publication : " + err.message);
     } finally {
-      setIsLoading(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -62,85 +104,109 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
       
       <h2>Publier une nouvelle opportunité</h2>
       
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-        <div>
-          <label htmlFor="title">Titre *</label>
+      {/* Étape 1: Recherche du Ticker */}
+      <div style={{ border: '1px solid #ddd', padding: '15px', borderRadius: '8px', background: '#f9f9f9' }}>
+        <h4 style={{marginTop: 0}}>1. Rechercher l'action</h4>
+        <div style={{display: 'flex', gap: '10px', alignItems: 'flex-start'}}>
           <input
-            id="title"
             type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-            style={{ width: '100%', padding: '8px', boxSizing: 'border-box', marginTop: '5px' }}
+            placeholder="Symbole (ex: AAPL, TSLA...)"
+            value={ticker}
+            onChange={(e) => setTicker(e.target.value)}
+            style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
           />
+          <button type="button" onClick={handleFetchPrice} disabled={isFetchingPrice} style={{ padding: '8px 12px', background: '#555', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
+            {isFetchingPrice ? 'Recherche...' : 'Rechercher le prix'}
+          </button>
         </div>
-        
-        <div>
-          <label htmlFor="description">Description</label>
-          <textarea
-            id="description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows="4"
-            style={{ width: '100%', padding: '8px', boxSizing: 'border-box', marginTop: '5px' }}
-          />
-        </div>
+        {priceError && <p style={{ color: 'red', fontSize: '12px' }}>{priceError}</p>}
+        {fetchedPrice && (
+          <p style={{ color: 'green', fontWeight: 'bold' }}>
+            Prix actuel trouvé ({ticker.toUpperCase()}) : {fetchedPrice} €
+          </p>
+        )}
+      </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <div style={{ flex: 1 }}>
-            <label htmlFor="valeurInitiale">Valeur Initiale *</label>
+      {/* Étape 2: Formulaire de publication (s'affiche si le prix est trouvé) */}
+      {fetchedPrice && (
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginTop: '20px' }}>
+          <h4>2. Compléter le deal</h4>
+          
+          <div>
+            <label htmlFor="title">Titre *</label>
             <input
-              id="valeurInitiale"
-              type="number"
-              step="0.01"
-              value={valeurInitiale}
-              onChange={(e) => setValeurInitiale(e.target.value)}
+              id="title"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
               required
               style={{ width: '100%', padding: '8px', boxSizing: 'border-box', marginTop: '5px' }}
             />
           </div>
-          <div style={{ flex: 1 }}>
-            <label htmlFor="valeurActuelle">Valeur Actuelle *</label>
+          
+          <div>
+            <label htmlFor="description">Description (Votre analyse)</label>
+            <textarea
+              id="description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows="4"
+              style={{ width: '100%', padding: '8px', boxSizing: 'border-box', marginTop: '5px' }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ flex: 1, background: '#eee', padding: '8px', borderRadius: '4px' }}>
+              <label>Valeur Actuelle (VI/VA)</label>
+              <p style={{margin: '5px 0', fontWeight: 'bold'}}>{fetchedPrice} € (auto)</p>
+            </div>
+            <div style={{ flex: 1 }}>
+              <label htmlFor="valeurFinale">Valeur Finale Prévue *</label>
+              <input
+                id="valeurFinale"
+                type="number"
+                step="0.01"
+                placeholder="Votre objectif de prix"
+                value={valeurFinale}
+                onChange={(e) => setValeurFinale(e.target.value)}
+                required
+                style={{ width: '100%', padding: '8px', boxSizing: 'border-box', marginTop: '5px' }}
+              />
+            </div>
+          </div>
+          
+          {/* --- NOUVEAU CHAMP : DATE --- */}
+          <div>
+            <label htmlFor="targetDate">Date d'objectif *</label>
             <input
-              id="valeurActuelle"
-              type="number"
-              step="0.01"
-              value={valeurActuelle}
-              onChange={(e) => setValeurActuelle(e.target.value)}
+              id="targetDate"
+              type="date"
+              value={targetDate}
+              onChange={(e) => setTargetDate(e.target.value)}
               required
               style={{ width: '100%', padding: '8px', boxSizing: 'border-box', marginTop: '5px' }}
             />
           </div>
-          <div style={{ flex: 1 }}>
-            <label htmlFor="valeurFinale">Valeur Finale Prévue</label>
+          {/* --- FIN NOUVEAU CHAMP --- */}
+
+          <div>
+            <label htmlFor="documents">Documents (PDF, Images...)</label>
             <input
-              id="valeurFinale"
-              type="number"
-              step="0.01"
-              value={valeurFinale}
-              onChange={(e) => setValeurFinale(e.target.value)}
+              id="documents"
+              type="file"
+              multiple 
+              onChange={(e) => setFiles(e.target.files)}
               style={{ width: '100%', padding: '8px', boxSizing: 'border-box', marginTop: '5px' }}
             />
           </div>
-        </div>
 
-        <div>
-          <label htmlFor="documents">Documents (PDF, Images...)</label>
-          <input
-            id="documents"
-            type="file"
-            multiple // Permet de sélectionner plusieurs fichiers
-            onChange={(e) => setFiles(e.target.files)}
-            style={{ width: '100%', padding: '8px', boxSizing: 'border-box', marginTop: '5px' }}
-          />
-        </div>
+          {submitError && <p style={{ color: 'red' }}>{submitError}</p>}
 
-        {error && <p style={{ color: 'red' }}>{error}</p>}
-
-        <button type="submit" disabled={isLoading} style={{ padding: '12px', background: 'blue', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
-          {isLoading ? 'Publication...' : 'Publier le Deal'}
-        </button>
-      </form>
+          <button type="submit" disabled={isSubmitting} style={{ padding: '12px', background: 'blue', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
+            {isSubmitting ? 'Publication...' : 'Publier le Deal'}
+          </button>
+        </form>
+      )}
     </div>
   );
 }

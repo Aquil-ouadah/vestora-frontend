@@ -72,7 +72,7 @@ function LoginPage({ onLoginSuccess, onRequires2FA, navigateToRegister, navigate
 
   return (
     <div>
-      <h2>Page de Connexion</h2>
+      <h2>Connexion VESTORA</h2>
       {/* Le formulaire appelle handleSubmit lors de la soumission */}
       <form onSubmit={handleSubmit}>
         <div>

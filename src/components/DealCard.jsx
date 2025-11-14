@@ -1,26 +1,25 @@
-// Fichier : src/components/DealCard.jsx
-// Action : Remplace tout le contenu par ceci.
-
 import React, { useState } from 'react';
 import { voteOnDeal } from '../services/api.js'; 
 
 /**
  * Affiche un aperçu d'un deal dans une carte cliquable.
- * (Mis à jour pour enlever le "barré" sur la VI)
+ * (Mis à jour pour Gain Négatif + Affichage VF)
  */
 function DealCard({ deal, authToken, onVoteSuccess, onClick }) {
   
   const [isVoting, setIsVoting] = useState(false);
   const [voteError, setVoteError] = useState(null);
 
-  // --- Calcul du pourcentage de gain ---
+  // --- MODIFICATION : Logique de Gain (Positif ou Négatif) ---
   let gainPercentage = null;
   const va = parseFloat(deal.valeur_actuelle);
   const vf = parseFloat(deal.valeur_finale_prevue);
-  if (vf && va > 0 && vf > va) {
+  
+  // On calcule tant que la VF est définie et que VA n'est pas 0
+  if (vf && va > 0) { 
     gainPercentage = ((vf - va) / va) * 100;
   }
-  // --- FIN ---
+  // --- FIN MODIFICATION ---
 
   // --- Formatage des dates ---
   const formattedCreatedAt = new Date(deal.created_at).toLocaleDateString('fr-FR', {
@@ -35,7 +34,7 @@ function DealCard({ deal, authToken, onVoteSuccess, onClick }) {
   });
   // --- FIN ---
 
-  // --- Logique de vote ---
+  // --- Logique de vote (inchangée) ---
   const handleVote = async (e, voteType) => {
     e.stopPropagation(); 
     if (isVoting || !authToken) {
@@ -93,24 +92,36 @@ function DealCard({ deal, authToken, onVoteSuccess, onClick }) {
           {deal.description || "Pas de description"}
         </p>
 
+        {/* --- MODIFICATION : Affichage des prix (VA, Gain, VI, VF) --- */}
+        {/* VA (Actuelle) et Gain/Perte */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '16px' }}>
           <span style={{ fontSize: '20px', fontWeight: 'bold', color: 'green' }}>
             {deal.valeur_actuelle} €
           </span>
-          {gainPercentage && (
-            <span style={{ fontSize: '16px', fontWeight: 'bold', color: '#006400' }}>
+          {gainPercentage !== null && (
+            <span style={{ 
+              fontSize: '16px', 
+              fontWeight: 'bold', 
+              // Vert si positif, Rouge si négatif
+              color: gainPercentage >= 0 ? '#006400' : '#990000' 
+            }}>
               (Gain: {gainPercentage.toFixed(1)}%)
             </span>
           )}
-          
-          {/* --- MODIFICATION --- */}
-          {/* J'ai enlevé le "textDecoration: 'line-through'" */}
-          <span style={{ fontSize: '14px', color: '#888' }}> 
-            {deal.valeur_initiale} €
-          </span>
-          {/* --- FIN MODIFICATION --- */}
-
         </div>
+        
+        {/* VI (Initiale) et VF (Finale Prévue) */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '4px', fontSize: '14px', color: '#888' }}>
+          <span>
+            VI: {deal.valeur_initiale} €
+          </span>
+          {deal.valeur_finale_prevue && (
+            <span style={{ color: '#333', fontWeight: '500' }}>
+              Objectif VF: {deal.valeur_finale_prevue} €
+            </span>
+          )}
+        </div>
+        {/* --- FIN MODIFICATION --- */}
       </div>
 
       {/* Partie Basse (Footer) */}

@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
-// --- AJOUT : Import de jwt-decode ---
 import { jwtDecode } from 'jwt-decode';
-// --- FIN AJOUT ---
 
 // Import des pages
 import LoginPage from './pages/LoginPage.jsx';
@@ -12,7 +10,9 @@ import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import PublishDealPage from './pages/PublishDealPage.jsx';
 import DealDetailPage from './pages/DealDetailPage.jsx';
-import EditDealPage from './pages/EditDealPage.jsx'; // <-- AJOUT
+// --- AJOUT : Import de la nouvelle page ---
+import SettingsPage from './pages/SettingsPage.jsx';
+// --- FIN AJOUT ---
 
 import { logoutUser } from './services/api.js';
 
@@ -23,29 +23,24 @@ function App() {
   const [tempToken, setTempToken] = useState(null);
   const [resetToken, setResetToken] = useState(null);
   const [selectedDealId, setSelectedDealId] = useState(null);
-  
-  // --- AJOUT : Nouvel état pour l'ID de l'utilisateur ---
-  const [currentUserId, setCurrentUserId] = useState(null);
-  // --- FIN AJOUT ---
+  const [isAdmin, setIsAdmin] = useState(false);
 
-  // --- EFFET DE BORD (Mis à jour pour décoder le token) ---
+  // --- EFFET DE BORD (Inchangé) ---
   useEffect(() => {
     const path = window.location.pathname;
     const parts = path.split('/');
 
-    // --- AJOUT : Logique de décodage du token ---
     if (authToken) {
       try {
         const decodedToken = jwtDecode(authToken);
-        setCurrentUserId(decodedToken.userId); // Stocke l'ID de l'utilisateur
+        setIsAdmin(decodedToken.isAdmin || false); 
       } catch (error) {
         console.error("Token invalide:", error);
-        handleLogout(); // Si le token est corrompu, on déconnecte
+        handleLogout(); 
       }
     } else {
-      setCurrentUserId(null); // Pas de token, pas d'ID
+      setIsAdmin(false); 
     }
-    // --- FIN AJOUT ---
 
     if (parts[1] === 'reset-password' && parts[2]) {
       setResetToken(parts[2]);
@@ -61,13 +56,13 @@ function App() {
          window.history.replaceState({}, '', '/');
       }
     }
-  }, [authToken]); // Se redéclenche si l'authToken change
+  }, [authToken]); 
 
   // --- GESTIONNAIRES (Callbacks) ---
 
   const handleLoginSuccess = (finalToken) => {
     localStorage.setItem('authToken', finalToken);
-    setAuthToken(finalToken); // Le "useEffect" ci-dessus va s'activer
+    setAuthToken(finalToken);
     setTempToken(null);
   };
 
@@ -81,12 +76,12 @@ function App() {
       logoutUser(authToken).catch(console.error);
     }
     localStorage.removeItem('authToken');
-    setAuthToken(null); // Le "useEffect" va s'activer
+    setAuthToken(null); 
     setSelectedDealId(null); 
     setCurrentPage('login'); 
   };
 
-  // --- GESTIONNAIRES DE NAVIGATION (Sprint 2) ---
+  // --- GESTIONNAIRES DE NAVIGATION ---
   const navigateToPublish = () => {
     setCurrentPage('publishDeal');
   };
@@ -101,10 +96,9 @@ function App() {
     setCurrentPage('dealDetail');
   };
 
-  // --- AJOUT : Navigation vers la page d'édition ---
-  const navigateToEdit = (dealId) => {
-    setSelectedDealId(dealId);
-    setCurrentPage('editDeal');
+  // --- AJOUT : Navigation vers les paramètres ---
+  const navigateToSettings = () => {
+    setCurrentPage('settings');
   };
   // --- FIN AJOUT ---
 
@@ -143,6 +137,7 @@ function App() {
                   onLogout={handleLogout}
                   onPublishClick={navigateToPublish}
                   onDealClick={navigateToDetail}
+                  onNavigateToSettings={navigateToSettings} // <-- On passe la nouvelle fonction
                />;
       
       case 'publishDeal':
@@ -155,19 +150,16 @@ function App() {
       case 'dealDetail':
         return <DealDetailPage
                   dealId={selectedDealId}
-                  authToken={authToken} // <-- On passe le token (pour delete)
-                  currentUserId={currentUserId} // <-- On passe l'ID (pour afficher les boutons)
+                  authToken={authToken} 
+                  isAdmin={isAdmin} 
                   onBack={navigateToHome} 
-                  onNavigateToEdit={navigateToEdit} // <-- On passe la fonction d'édition
                />;
       
-      // --- AJOUT : Cas pour la page d'édition ---
-      case 'editDeal':
-        return <EditDealPage
-                  dealId={selectedDealId}
+      // --- AJOUT : Cas pour la page des paramètres ---
+      case 'settings':
+        return <SettingsPage
                   authToken={authToken}
-                  onEditSuccess={() => navigateToDetail(selectedDealId)} // Retourne au détail après succès
-                  onBack={() => navigateToDetail(selectedDealId)} // Retourne au détail si on annule
+                  onBack={navigateToHome}
                 />;
       // --- FIN AJOUT ---
 

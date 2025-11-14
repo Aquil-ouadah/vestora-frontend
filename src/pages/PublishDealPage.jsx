@@ -1,18 +1,20 @@
 import React, { useState } from 'react';
 import { publishDeal } from '../services/api.js';
-import { fetchStockPriceFromGemini } from '../services/api.js';
+// --- MODIFICATION ---
+import { fetchStockPrice } from '../services/api.js'; // On utilise la nouvelle fonction
+// --- FIN MODIFICATION ---
 
 /**
  * Page contenant le formulaire pour publier un nouveau deal.
- * (Modifiée pour ajouter la date d'objectif)
+ * (Modifiée pour appeler notre backend pour le prix)
  */
 function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
-  // --- États ---
+  // --- États (Inchangés) ---
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [ticker, setTicker] = useState('');
   const [valeurFinale, setValeurFinale] = useState('');
-  const [targetDate, setTargetDate] = useState(''); // <-- AJOUT de l'état pour la date
+  const [targetDate, setTargetDate] = useState('');
   const [files, setFiles] = useState(null); 
   
   const [fetchedPrice, setFetchedPrice] = useState(null); 
@@ -31,14 +33,25 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
       setPriceError("Veuillez entrer un symbole d'action (ex: AAPL).");
       return;
     }
+    // --- MODIFICATION : On vérifie le token ---
+    if (!authToken) {
+      setPriceError("Erreur d'authentification. Veuillez vous reconnecter.");
+      return;
+    }
+    // --- FIN MODIFICATION ---
+
     setIsFetchingPrice(true);
     setPriceError(null);
     setFetchedPrice(null);
 
     try {
-      const response = await fetchStockPriceFromGemini(ticker.toUpperCase());
+      // --- MODIFICATION ---
+      // On appelle la nouvelle fonction qui appelle notre backend
+      const response = await fetchStockPrice(ticker.toUpperCase(), authToken);
+      // --- FIN MODIFICATION ---
+      
       if (response.price) {
-        setFetchedPrice(parseFloat(response.price));
+        setFetchedPrice(response.price); // C'est déjà un nombre
       } else {
         setPriceError(response.error || "Action non trouvée.");
       }
@@ -51,6 +64,7 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
 
   /**
    * Appelé quand l'utilisateur soumet le formulaire final.
+   * (Inchangé)
    */
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -60,12 +74,10 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
       return;
     }
     
-    // --- AJOUT : Vérification de la date ---
     if (!targetDate) {
       setSubmitError("Veuillez sélectionner une date d'objectif.");
       return;
     }
-    // --- FIN AJOUT ---
 
     setIsSubmitting(true);
     setSubmitError(null);
@@ -77,7 +89,7 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
     formData.append('valeur_finale_prevue', valeurFinale);
     formData.append('valeur_initiale', fetchedPrice);
     formData.append('valeur_actuelle', fetchedPrice);
-    formData.append('target_date', targetDate); // <-- AJOUT de la date au formulaire
+    formData.append('target_date', targetDate);
 
     if (files && files.length > 0) {
       for (let i = 0; i < files.length; i++) {
@@ -96,6 +108,7 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
     }
   };
 
+  // --- JSX (Inchangé) ---
   return (
     <div style={{ padding: '20px', maxWidth: '600px', margin: 'auto' }}>
       <button onClick={onBack} style={{ marginBottom: '20px', cursor: 'pointer' }}>
@@ -175,7 +188,6 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
             </div>
           </div>
           
-          {/* --- NOUVEAU CHAMP : DATE --- */}
           <div>
             <label htmlFor="targetDate">Date d'objectif *</label>
             <input
@@ -187,7 +199,6 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
               style={{ width: '100%', padding: '8px', boxSizing: 'border-box', marginTop: '5px' }}
             />
           </div>
-          {/* --- FIN NOUVEAU CHAMP --- */}
 
           <div>
             <label htmlFor="documents">Documents (PDF, Images...)</label>

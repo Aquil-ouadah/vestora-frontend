@@ -1,20 +1,15 @@
 import React, { useState, useEffect } from 'react';
-// On importe 'deleteDeal'
 import { getDealById, deleteDeal } from '../services/api.js';
 
 /**
  * Affiche les détails complets d'un seul deal.
- * (Mis à jour pour afficher les boutons Modifier/Supprimer)
+ * (Modifié pour Admin-Only-Delete)
  */
-// On récupère les nouvelles props : authToken, currentUserId, onNavigateToEdit
-function DealDetailPage({ dealId, authToken, currentUserId, onBack, onNavigateToEdit }) {
+function DealDetailPage({ dealId, authToken, isAdmin, onBack }) {
   const [deal, setDeal] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  
-  // --- AJOUT : État pour la suppression ---
   const [isDeleting, setIsDeleting] = useState(false);
-  // --- FIN AJOUT ---
 
   useEffect(() => {
     if (!dealId) {
@@ -37,19 +32,15 @@ function DealDetailPage({ dealId, authToken, currentUserId, onBack, onNavigateTo
     fetchDeal();
   }, [dealId]);
 
-  // --- AJOUT : Gestion de la suppression ---
+  // --- Gestion de la suppression ---
   const handleDelete = async () => {
-    // On utilise un 'confirm' simple pour le MVP.
-    // (Dans une v2, on utiliserait un modal personnalisé)
-    if (!window.confirm("Êtes-vous sûr de vouloir supprimer ce deal ? Cette action est irréversible.")) {
+    if (!window.confirm("ACTION ADMIN : Êtes-vous sûr de vouloir supprimer ce deal ? Cette action est irréversible.")) {
       return;
     }
-
     setIsDeleting(true);
     setError(null);
     try {
       await deleteDeal(dealId, authToken);
-      // Si la suppression réussit, on retourne à l'accueil
       onBack(); 
     } catch (err) {
       setError(err.message || "Erreur lors de la suppression.");
@@ -57,14 +48,7 @@ function DealDetailPage({ dealId, authToken, currentUserId, onBack, onNavigateTo
       setIsDeleting(false);
     }
   };
-  // --- FIN AJOUT ---
-
-  // --- AJOUT : Vérification si l'utilisateur est l'auteur ---
-  // On compare l'ID de l'auteur du deal (stocké en BDD)
-  // avec l'ID de l'utilisateur connecté (qu'on a décodé du token)
-  const isAuthor = deal && currentUserId && (deal.user_id === currentUserId);
-  // --- FIN AJOUT ---
-
+  // --- FIN ---
 
   // --- Affichages conditionnels ---
   if (isLoading) {
@@ -79,7 +63,6 @@ function DealDetailPage({ dealId, authToken, currentUserId, onBack, onNavigateTo
     return (
       <div style={{ padding: '20px' }}>
         <button onClick={onBack} style={{ cursor: 'pointer' }}>&larr; Retour</button>
-        {/* Affiche l'erreur de chargement OU de suppression */}
         <p style={{ color: 'red' }}>{error}</p>
       </div>
     );
@@ -92,6 +75,7 @@ function DealDetailPage({ dealId, authToken, currentUserId, onBack, onNavigateTo
       </div>
     );
   }
+  // --- Fin ---
 
   // --- Formatage des dates ---
   const formattedCreatedAt = new Date(deal.created_at).toLocaleDateString('fr-FR', {
@@ -104,6 +88,16 @@ function DealDetailPage({ dealId, authToken, currentUserId, onBack, onNavigateTo
     month: 'long',
     year: 'numeric'
   });
+  // --- FIN ---
+
+  // --- Calcul du gain (Positif ou Négatif) ---
+  let gainPercentage = null;
+  const va = parseFloat(deal.valeur_actuelle);
+  const vf = parseFloat(deal.valeur_finale_prevue);
+  if (vf && va > 0) {
+    gainPercentage = ((vf - va) / va) * 100;
+  }
+  // --- FIN ---
 
   // --- Affichage principal ---
   return (
@@ -112,37 +106,32 @@ function DealDetailPage({ dealId, authToken, currentUserId, onBack, onNavigateTo
         &larr; Retour à l'accueil
       </button>
 
-      {/* --- AJOUT : Panneau d'administration (si auteur) --- */}
-      {isAuthor && (
+      {/* Panneau d'administration */}
+      {isAdmin && (
         <div style={{ 
           display: 'flex', 
           justifyContent: 'space-between', 
           alignItems: 'center', 
           padding: '10px 15px', 
-          background: '#fffbe6', 
-          border: '1px solid #fde68a', 
+          background: '#ffe4e6', 
+          border: '1px solid #fda4af', 
           borderRadius: '8px', 
           marginBottom: '20px'
         }}>
-          <span style={{ fontSize: '14px', color: '#713f12', fontWeight: '500' }}>Vous êtes l'auteur de ce deal.</span>
+          <span style={{ fontSize: '14px', color: '#7f1d1d', fontWeight: '500' }}>PANNEAU ADMIN</span>
           <div style={{ display: 'flex', gap: '10px' }}>
-            <button
-              onClick={() => onNavigateToEdit(deal.id)} // Appelle la nav d'édition
-              style={{ padding: '6px 12px', background: 'blue', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
-            >
-              Modifier
-            </button>
             <button
               onClick={handleDelete}
               disabled={isDeleting}
               style={{ padding: '6px 12px', background: 'red', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', opacity: isDeleting ? 0.5 : 1 }}
             >
-              {isDeleting ? 'Suppression...' : 'Supprimer'}
+              {isDeleting ? 'Suppression...' : 'Supprimer ce Deal'}
             </button>
           </div>
         </div>
       )}
-      {/* --- FIN AJOUT --- */}
+      
+      {error && !isLoading && <p style={{ color: 'red' }}>{error}</p>}
 
       {/* Titre et Auteur */}
       <h1 style={{ marginTop: 0 }}>
@@ -160,7 +149,7 @@ function DealDetailPage({ dealId, authToken, currentUserId, onBack, onNavigateTo
       </p>
 
       {/* Valeurs */}
-      <div style={{ display: 'flex', gap: '20px', background: '#f9f9f9', padding: '16px', borderRadius: '8px' }}>
+      <div style={{ display: 'flex', gap: '20px', background: '#f9f9f9', padding: '16px', borderRadius: '8px', alignItems: 'center' }}>
         <div>
           <span style={{ fontSize: '12px', color: '#777' }}>Initiale</span>
           <p style={{ margin: 0, fontSize: '18px' }}>{deal.valeur_initiale} €</p>
@@ -175,6 +164,19 @@ function DealDetailPage({ dealId, authToken, currentUserId, onBack, onNavigateTo
             <p style={{ margin: 0, fontSize: '18px' }}>{deal.valeur_finale_prevue} €</p>
           </div>
         )}
+        {gainPercentage !== null && (
+          <div style={{ marginLeft: 'auto' }}> 
+            <span style={{ fontSize: '12px', color: '#777' }}>Gain/Perte Prévu(e)</span>
+            <p style={{ 
+              margin: 0, 
+              fontSize: '20px', 
+              fontWeight: 'bold', 
+              color: gainPercentage >= 0 ? '#006400' : '#990000'
+            }}>
+              {gainPercentage.toFixed(1)}%
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Description */}
@@ -182,7 +184,7 @@ function DealDetailPage({ dealId, authToken, currentUserId, onBack, onNavigateTo
         <h3>Description</h3>
         <p style={{ lineHeight: '1.6', whiteSpace: 'pre-wrap' }}>
           {deal.description || "Aucune description fournie."}
-        </p>
+        </p> {/* <-- CORRIGÉ ICI (c'était </position>) */}
       </div>
 
       {/* Documents */}

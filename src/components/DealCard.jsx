@@ -3,23 +3,24 @@ import { voteOnDeal } from '../services/api.js';
 
 /**
  * Affiche un aperçu d'un deal dans une carte cliquable.
- * (Mis à jour pour Gain Négatif + Affichage VF)
+ * (Mis à jour pour afficher la DEVISE)
  */
 function DealCard({ deal, authToken, onVoteSuccess, onClick }) {
   
   const [isVoting, setIsVoting] = useState(false);
   const [voteError, setVoteError] = useState(null);
+  
+  // On récupère la devise, ou on met "€" par défaut si c'est un ancien deal
+  const currency = deal.currency || '€'; 
 
-  // --- MODIFICATION : Logique de Gain (Positif ou Négatif) ---
+  // --- Calcul du pourcentage de gain ---
   let gainPercentage = null;
   const va = parseFloat(deal.valeur_actuelle);
   const vf = parseFloat(deal.valeur_finale_prevue);
-  
-  // On calcule tant que la VF est définie et que VA n'est pas 0
   if (vf && va > 0) { 
     gainPercentage = ((vf - va) / va) * 100;
   }
-  // --- FIN MODIFICATION ---
+  // --- FIN ---
 
   // --- Formatage des dates ---
   const formattedCreatedAt = new Date(deal.created_at).toLocaleDateString('fr-FR', {
@@ -92,17 +93,18 @@ function DealCard({ deal, authToken, onVoteSuccess, onClick }) {
           {deal.description || "Pas de description"}
         </p>
 
-        {/* --- MODIFICATION : Affichage des prix (VA, Gain, VI, VF) --- */}
         {/* VA (Actuelle) et Gain/Perte */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '16px' }}>
+          {/* --- MODIFICATION : Ajout de la devise --- */}
           <span style={{ fontSize: '20px', fontWeight: 'bold', color: 'green' }}>
-            {deal.valeur_actuelle} €
+            {deal.valeur_actuelle} {currency}
           </span>
+          {/* --- FIN MODIFICATION --- */}
+          
           {gainPercentage !== null && (
             <span style={{ 
               fontSize: '16px', 
               fontWeight: 'bold', 
-              // Vert si positif, Rouge si négatif
               color: gainPercentage >= 0 ? '#006400' : '#990000' 
             }}>
               (Gain: {gainPercentage.toFixed(1)}%)
@@ -112,16 +114,17 @@ function DealCard({ deal, authToken, onVoteSuccess, onClick }) {
         
         {/* VI (Initiale) et VF (Finale Prévue) */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '4px', fontSize: '14px', color: '#888' }}>
+          {/* --- MODIFICATION : Ajout de la devise --- */}
           <span>
-            VI: {deal.valeur_initiale} €
+            VI: {deal.valeur_initiale} {currency}
           </span>
           {deal.valeur_finale_prevue && (
             <span style={{ color: '#333', fontWeight: '500' }}>
-              Objectif VF: {deal.valeur_finale_prevue} €
+              Objectif VF: {deal.valeur_finale_prevue} {currency}
             </span>
           )}
+          {/* --- FIN MODIFICATION --- */}
         </div>
-        {/* --- FIN MODIFICATION --- */}
       </div>
 
       {/* Partie Basse (Footer) */}

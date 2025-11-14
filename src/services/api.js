@@ -1,10 +1,7 @@
 // Définit l'URL de base de notre API backend VESTORA
 const API_BASE_URL = 'http://localhost:3000';
 
-// --- MODIFICATION : On supprime toutes les clés API (Alpha Vantage, Gemini) ---
-// Elles sont maintenant sur le backend (plus sécurisé)
-// --- FIN MODIFICATION ---
-
+// Il n'y a PLUS de clé API ici. C'est plus sécurisé.
 
 // --- Service d'Authentification (Inchangé) ---
 export async function registerUser(name, email, password) {
@@ -51,7 +48,7 @@ export const resetPassword = async (token, newPassword) => {
   });
 };
 
-// --- Service "Deals" (Inchangé) ---
+// --- Service "Deals" (Complet) ---
 export const publishDeal = async (token, formData) => {
   return await apiFetch(API_BASE_URL, '/api/deals', {
     method: 'POST',
@@ -59,8 +56,12 @@ export const publishDeal = async (token, formData) => {
     body: formData, 
   });
 };
-export const getDeals = async () => {
-  return await apiFetch(API_BASE_URL, '/api/deals', {
+export const getDeals = async (searchTerm = '') => {
+  let endpoint = '/api/deals';
+  if (searchTerm) {
+    endpoint += `?search=${encodeURIComponent(searchTerm)}`;
+  }
+  return await apiFetch(API_BASE_URL, endpoint, {
     method: 'GET',
   });
 };
@@ -76,21 +77,25 @@ export const voteOnDeal = async (dealId, voteType, token) => {
     body: JSON.stringify({ vote_type: voteType }),
   });
 };
-// On supprime la logique "Modifier"
 export const deleteDeal = async (dealId, token) => {
   return await apiFetch(API_BASE_URL, `/api/deals/${dealId}`, {
     method: 'DELETE',
     token: token,
   });
 };
+// (On garde updateDeal ici au cas où, même si on ne l'utilise pas)
+export const updateDeal = async (dealId, dealData, token) => {
+  return await apiFetch(API_BASE_URL, `/api/deals/${dealId}`, {
+    method: 'PUT',
+    token: token,
+    body: JSON.stringify(dealData),
+  });
+};
 
 
-// --- MODIFICATION : Service de Prix ---
+// --- Service de Prix (Corrigé) ---
 /**
  * Interroge NOTRE backend pour obtenir le prix d'une action.
- * @param {string} ticker Le symbole de l'action (ex: "AAPL")
- * @param {string} token Le token de l'utilisateur (la route est protégée)
- * @returns {Promise<object>} Un objet ex: { price: 123.45 }
  */
 export const fetchStockPrice = async (ticker, token) => {
   // On appelle notre propre API (qui appellera Finnhub)
@@ -99,7 +104,6 @@ export const fetchStockPrice = async (ticker, token) => {
     token: token, // On passe le token car la route est protégée
   });
 };
-// --- FIN MODIFICATION ---
 
 
 // --- Fonction Générique d'Appel API (Inchangée) ---
@@ -109,17 +113,14 @@ async function apiFetch(baseUrl, endpoint, { method = 'GET', body = null, token 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-
   const config = {
     method: method,
     headers: headers,
     body: body 
   };
-
   if (body && !(body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
   }
-
   try {
     const response = await fetch(baseUrl + endpoint, config);
     const data = await response.json();

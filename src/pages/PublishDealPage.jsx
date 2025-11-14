@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
 import { publishDeal } from '../services/api.js';
-// --- MODIFICATION ---
-import { fetchStockPrice } from '../services/api.js'; // On utilise la nouvelle fonction
-// --- FIN MODIFICATION ---
+import { fetchStockPrice } from '../services/api.js';
 
 /**
  * Page contenant le formulaire pour publier un nouveau deal.
- * (Modifiée pour appeler notre backend pour le prix)
+ * (Modifiée pour gérer la DEVISE)
  */
 function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
-  // --- États (Inchangés) ---
+  // --- États ---
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [ticker, setTicker] = useState('');
@@ -17,13 +15,16 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
   const [targetDate, setTargetDate] = useState('');
   const [files, setFiles] = useState(null); 
   
+  // --- MODIFICATION : On stocke le prix ET la devise ---
   const [fetchedPrice, setFetchedPrice] = useState(null); 
+  const [fetchedCurrency, setFetchedCurrency] = useState(null); // <-- AJOUT
+  // --- FIN MODIFICATION ---
+  
   const [isFetchingPrice, setIsFetchingPrice] = useState(false);
   const [priceError, setPriceError] = useState(null);
   
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
-  // --- Fin États ---
 
   /**
    * Appelé quand l'utilisateur clique sur "Rechercher le prix".
@@ -33,25 +34,25 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
       setPriceError("Veuillez entrer un symbole d'action (ex: AAPL).");
       return;
     }
-    // --- MODIFICATION : On vérifie le token ---
     if (!authToken) {
       setPriceError("Erreur d'authentification. Veuillez vous reconnecter.");
       return;
     }
-    // --- FIN MODIFICATION ---
 
     setIsFetchingPrice(true);
     setPriceError(null);
     setFetchedPrice(null);
+    setFetchedCurrency(null); // <-- On réinitialise la devise
 
     try {
-      // --- MODIFICATION ---
-      // On appelle la nouvelle fonction qui appelle notre backend
+      // Notre backend renvoie maintenant { price: ..., currency: ... }
       const response = await fetchStockPrice(ticker.toUpperCase(), authToken);
-      // --- FIN MODIFICATION ---
       
-      if (response.price) {
-        setFetchedPrice(response.price); // C'est déjà un nombre
+      if (response.price && response.currency) {
+        // --- MODIFICATION : On stocke les deux ---
+        setFetchedPrice(response.price); 
+        setFetchedCurrency(response.currency); // <-- AJOUT
+        // --- FIN MODIFICATION ---
       } else {
         setPriceError(response.error || "Action non trouvée.");
       }
@@ -64,16 +65,14 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
 
   /**
    * Appelé quand l'utilisateur soumet le formulaire final.
-   * (Inchangé)
    */
   const handleSubmit = async (event) => {
     event.preventDefault();
     
-    if (!fetchedPrice || fetchedPrice <= 0) {
+    if (!fetchedPrice || !fetchedCurrency) {
       setSubmitError("Veuillez d'abord rechercher et obtenir un prix valide pour l'action.");
       return;
     }
-    
     if (!targetDate) {
       setSubmitError("Veuillez sélectionner une date d'objectif.");
       return;
@@ -90,6 +89,7 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
     formData.append('valeur_initiale', fetchedPrice);
     formData.append('valeur_actuelle', fetchedPrice);
     formData.append('target_date', targetDate);
+    formData.append('currency', fetchedCurrency); // <-- AJOUT : On envoie la devise
 
     if (files && files.length > 0) {
       for (let i = 0; i < files.length; i++) {
@@ -108,7 +108,7 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
     }
   };
 
-  // --- JSX (Inchangé) ---
+  // --- JSX (Modifié pour afficher la devise) ---
   return (
     <div style={{ padding: '20px', maxWidth: '600px', margin: 'auto' }}>
       <button onClick={onBack} style={{ marginBottom: '20px', cursor: 'pointer' }}>
@@ -133,14 +133,15 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
           </button>
         </div>
         {priceError && <p style={{ color: 'red', fontSize: '12px' }}>{priceError}</p>}
-        {fetchedPrice && (
+        {/* On affiche le prix ET la devise */}
+        {fetchedPrice && fetchedCurrency && (
           <p style={{ color: 'green', fontWeight: 'bold' }}>
-            Prix actuel trouvé ({ticker.toUpperCase()}) : {fetchedPrice} €
+            Prix actuel trouvé ({ticker.toUpperCase()}) : {fetchedPrice} {fetchedCurrency}
           </p>
         )}
       </div>
 
-      {/* Étape 2: Formulaire de publication (s'affiche si le prix est trouvé) */}
+      {/* Étape 2: Formulaire de publication */}
       {fetchedPrice && (
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginTop: '20px' }}>
           <h4>2. Compléter le deal</h4>
@@ -171,7 +172,8 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
           <div style={{ display: 'flex', gap: '10px' }}>
             <div style={{ flex: 1, background: '#eee', padding: '8px', borderRadius: '4px' }}>
               <label>Valeur Actuelle (VI/VA)</label>
-              <p style={{margin: '5px 0', fontWeight: 'bold'}}>{fetchedPrice} € (auto)</p>
+              {/* On affiche la devise ici aussi */}
+              <p style={{margin: '5px 0', fontWeight: 'bold'}}>{fetchedPrice} {fetchedCurrency}</p>
             </div>
             <div style={{ flex: 1 }}>
               <label htmlFor="valeurFinale">Valeur Finale Prévue *</label>
@@ -179,7 +181,7 @@ function PublishDealPage({ authToken, onBack, onPublishSuccess }) {
                 id="valeurFinale"
                 type="number"
                 step="0.01"
-                placeholder="Votre objectif de prix"
+                placeholder={`Objectif de prix (en ${fetchedCurrency})`}
                 value={valeurFinale}
                 onChange={(e) => setValeurFinale(e.target.value)}
                 required

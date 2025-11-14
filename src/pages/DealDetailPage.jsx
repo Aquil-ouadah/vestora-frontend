@@ -3,7 +3,7 @@ import { getDealById, deleteDeal } from '../services/api.js';
 
 /**
  * Affiche les détails complets d'un seul deal.
- * (Modifié pour Admin-Only-Delete)
+ * (Mis à jour pour afficher la DEVISE)
  */
 function DealDetailPage({ dealId, authToken, isAdmin, onBack }) {
   const [deal, setDeal] = useState(null);
@@ -77,6 +77,9 @@ function DealDetailPage({ dealId, authToken, isAdmin, onBack }) {
   }
   // --- Fin ---
 
+  // On récupère la devise, ou on met "€" par défaut si c'est un ancien deal
+  const currency = deal.currency || '€';
+
   // --- Formatage des dates ---
   const formattedCreatedAt = new Date(deal.created_at).toLocaleDateString('fr-FR', {
     day: '2-digit',
@@ -148,25 +151,25 @@ function DealDetailPage({ dealId, authToken, isAdmin, onBack }) {
         Date d'objectif : <strong>{formattedTargetDate}</strong>
       </p>
 
-      {/* Valeurs */}
+      {/* --- MODIFICATION : Section Valeurs (Ajout de la devise) --- */}
       <div style={{ display: 'flex', gap: '20px', background: '#f9f9f9', padding: '16px', borderRadius: '8px', alignItems: 'center' }}>
         <div>
           <span style={{ fontSize: '12px', color: '#777' }}>Initiale</span>
-          <p style={{ margin: 0, fontSize: '18px' }}>{deal.valeur_initiale} €</p>
+          <p style={{ margin: 0, fontSize: '18px' }}>{deal.valeur_initiale} {currency}</p>
         </div>
         <div>
           <span style={{ fontSize: '12px', color: '#777' }}>Actuelle</span>
-          <p style={{ margin: 0, fontSize: '24px', fontWeight: 'bold', color: 'green' }}>{deal.valeur_actuelle} €</p>
+          <p style={{ margin: 0, fontSize: '24px', fontWeight: 'bold', color: 'green' }}>{deal.valeur_actuelle} {currency}</p>
         </div>
         {deal.valeur_finale_prevue && (
           <div>
             <span style={{ fontSize: '12px', color: '#777' }}>Prévue</span>
-            <p style={{ margin: 0, fontSize: '18px' }}>{deal.valeur_finale_prevue} €</p>
+            <p style={{ margin: 0, fontSize: '18px' }}>{deal.valeur_finale_prevue} {currency}</p>
           </div>
         )}
         {gainPercentage !== null && (
           <div style={{ marginLeft: 'auto' }}> 
-            <span style={{ fontSize: '12px', color: '#777' }}>Gain/Perte Prévu(e)</span>
+            <span style={{ fontSize: '12px', color: '#777' }}>Gain/Perte Prévu</span>
             <p style={{ 
               margin: 0, 
               fontSize: '20px', 
@@ -178,13 +181,14 @@ function DealDetailPage({ dealId, authToken, isAdmin, onBack }) {
           </div>
         )}
       </div>
+      {/* --- FIN MODIFICATION --- */}
 
       {/* Description */}
       <div style={{ marginTop: '20px' }}>
         <h3>Description</h3>
         <p style={{ lineHeight: '1.6', whiteSpace: 'pre-wrap' }}>
           {deal.description || "Aucune description fournie."}
-        </p> {/* <-- CORRIGÉ ICI (c'était </position>) */}
+        </p>
       </div>
 
       {/* Documents */}

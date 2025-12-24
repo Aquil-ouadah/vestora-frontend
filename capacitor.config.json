@@ -1,5 +1,12 @@
 {
   "appId": "com.vestora.app",
   "appName": "Vestora",
-  "webDir": "dist"
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": [
+      "localhost:3000"
+    ]
+  }
 }

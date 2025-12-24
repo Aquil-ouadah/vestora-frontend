@@ -103,7 +103,7 @@ function LoginPage({ onLoginSuccess, onRequires2FA, navigateToRegister, navigate
 
         <button type="submit" disabled={isLoading}>
           {/* Affiche "Connexion..." si la requête est en cours */}
-          {isLoading ? 'Connexion...' : 'Se connecter'}
+          {isLoading ? 'Connexion...' : 'BOUTON MODIFIE'}
         </button>
       </form>
       

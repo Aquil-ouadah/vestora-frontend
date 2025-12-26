@@ -1,4 +1,4 @@
-// Définit l'URL de base de notre API backend VESTORA
+// Définit l'URL de base de notre API backend VESTORA.
 const API_BASE_URL = 'http://localhost:3000';
 
 // Il n'y a PLUS de clé API ici. C'est plus sécurisé.
